@@ -32,11 +32,30 @@ def make(photo: bytes, models: Models, renders: Service) -> str:
             if best is None:
                 raise
             return best
-        except (*TRY_LATER, RaterFailed):
+        except TRY_LATER:
             raise
+        except RaterFailed as failed:
+            best = _best_so_far(job) if s.KEEP_FINISHED and failed.every_time else None
+            if best is None:
+                raise
+            return best
         except Exception:
             return _best_so_far(job) or plain_shape(photo)
-        return passes.best_version(job, _leaned(job, source))
+        return _improved_at_the_end(job, source)
+
+
+def _improved_at_the_end(job: Job, source: str) -> str:
+    """The finished source with its lean and the last passes, or as far as it got when one of them breaks."""
+    for step in (_leaned, passes.best_version):
+        try:
+            source = step(job, source)
+        except TRY_LATER:
+            raise
+        except Exception as error:
+            by_chance = isinstance(error, RaterFailed) and not error.every_time or isinstance(error, MemoryError)
+            if by_chance or not s.KEEP_FINISHED:
+                raise
+    return source
 
 
 def _best_so_far(job: Job) -> str | None:

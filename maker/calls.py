@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from typing import Any, Protocol
 
+import httpx
 from openai import APIConnectionError, APIError, APIStatusError, APITimeoutError
 from witness_client import ExchangePending, RenderUnavailable, WitnessError
 
@@ -27,9 +28,11 @@ class CallFailed(Exception):
     """A request failed for good. The photo has to be tried again later."""
 
 
+DROPPED = (httpx.TransportError, ConnectionError, TimeoutError)  # lost connections that arrive as they are
+
 # After these the photo must be tried again later. Most other errors end with the best version so far.
 SERVICE_DOWN = (ExchangePending, WitnessError, RenderUnavailable)
-TRY_LATER = (APIConnectionError, CallFailed, *SERVICE_DOWN)
+TRY_LATER = (APIConnectionError, CallFailed, *SERVICE_DOWN, *(DROPPED if s.CALL_DROP_WAITS else ()))
 
 
 class _Lost(Exception):
@@ -280,7 +283,7 @@ class Desk:
 
     def _patiently(self, call: Call, params: dict[str, Any]) -> Any:
         waits = iter(s.CALL_OVERLOAD_WAITS_SPARED if call.losable and not call.patient else s.CALL_OVERLOAD_WAITS)
-        timeouts = 0
+        drops, timeouts = iter(s.CALL_DROP_WAITS), 0
         while True:
             try:
                 return self._models.create(request_id=call.id, **params)
@@ -288,7 +291,16 @@ class Desk:
                 timeouts += 1
                 if timeouts == s.CALL_TIMEOUT_TRIES:
                     raise
+            except DROPPED:
+                wait = next(drops, None)
+                if wait is None:
+                    raise
+                time.sleep(wait)
             except APIError as error:
+                wait = next(drops, None) if _is_dropped(error) else None
+                if wait is not None:  # the same id goes on where the request stopped, and nothing is charged twice
+                    time.sleep(wait)
+                    continue
                 if call.spare is not None and not call.patient and s.CALL_CAPTURE_FAILED in str(error):
                     if self._takes_capture_retry():
                         continue
@@ -311,6 +323,11 @@ class Desk:
 def _waits_long(call: Call) -> bool:
     """Questions wait long, so that the same model answers all of them."""
     return call.answer is not None and call.effort != "max"
+
+
+def _is_dropped(error: APIError) -> bool:
+    known = (*s.CALL_OVERLOAD_SIGNS, *s.CALL_LOGIN_SIGNS)
+    return isinstance(error, APIConnectionError) and not any(sign.lower() in str(error).lower() for sign in known)
 
 
 def _on_record(error: APIError) -> bool:

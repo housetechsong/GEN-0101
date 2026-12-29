@@ -30,6 +30,8 @@ def read(job: Job) -> tuple[bool, str]:
         items = found["texts"]
     except (ValueError, TypeError, KeyError, AttributeError):
         return organic, ""
+    if s.SKIP_BAD_TEXTS:
+        items = _well_formed(items)
     items, agreed = items[:MOST_ITEMS], None
     if any(_readable(item.get("text", "")) for item in items):
         content = [words(text("read_text")), *photo]
@@ -37,7 +39,9 @@ def read(job: Job) -> tuple[bool, str]:
         try:
             reply = job.desk.send_one(call)
             if reply is not None:
-                agreed = {_letters(item.get("text", "")) for item in json.loads(reply.output_text)["texts"]}
+                again = json.loads(reply.output_text)["texts"]
+                again = _well_formed(again) if s.SKIP_BAD_TEXTS else again
+                agreed = {_letters(item.get("text", "")) for item in again}
         except (ValueError, TypeError, KeyError, AttributeError):
             agreed = None
     lines = []
@@ -47,6 +51,10 @@ def read(job: Job) -> tuple[bool, str]:
             where, colour, style, size = (item.get(name, "") for name in ("where", "colour", "style", "size"))
             lines.append(f'- "{what}" on {where}; colour: {colour}; style: {style}; size: {size}')
     return organic, prompts.visible_text(lines, library=not organic)
+
+
+def _well_formed(items: Any) -> list[dict[str, Any]]:
+    return [item for item in items if isinstance(item, dict)] if isinstance(items, list) else []
 
 
 def _readable(what: object) -> bool:

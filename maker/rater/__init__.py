@@ -26,7 +26,10 @@ AT_ONCE = threading.BoundedSemaphore(s.RATER_AT_ONCE)
 
 
 class RaterFailed(RuntimeError):
-    """The photo has to be made again. Going on without the rater would give another result in a replay."""
+    """The photo has to be made again. Going on without the rater would give another result in a replay, unless the error
+    comes `every_time`."""
+
+    every_time = False
 
 
 @lru_cache(maxsize=1)
@@ -77,7 +80,9 @@ class Rater:
             self._begin()
             yield
         except Exception as error:
-            raise RaterFailed(f"The rater failed: {error!r}") from error
+            failed = RaterFailed(f"The rater failed: {error!r}")
+            failed.every_time = not isinstance(error, (MemoryError, OSError, RuntimeError))  # these depend on the computer
+            raise failed from error
 
     def _begin(self) -> None:
         if self._target is None:

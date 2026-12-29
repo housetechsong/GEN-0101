@@ -28,9 +28,9 @@ def best(
     if now is None:
         return source
     chosen, chosen_views, paid = source, views, 0.0
-    for more in s.LEAN_STEPS:
+    for more, price in _lean_steps():
         lean = round(now) + more
-        if lean > s.STEEPEST_LEAN:
+        if not 0 <= lean <= s.STEEPEST_LEAN:
             continue
         if not may_go_on():
             break
@@ -38,10 +38,17 @@ def best(
         seen = show(leaned)
         if seen is None:
             continue
-        price = s.LEAN_PRICE * more * more
         if rater.above("glance", seen, views, price) and rater.above("rate", seen, chosen_views, price - paid):
             chosen, chosen_views, paid = leaned, seen, price
     return chosen
+
+
+def _lean_steps() -> list[tuple[int, float]]:
+    """How many degrees more or less to try, and by how much each must be better."""
+    if not s.LEAN_WIDER:
+        return [(more, s.LEAN_PRICE * more * more) for more in s.LEAN_STEPS]
+    steeper = [(more, min(s.LEAN_PRICE_MOST, s.LEAN_PRICE * more * more)) for more in s.LEAN_STEPS_WIDER]
+    return steeper + [(-less, s.LEAN_PRICE_LESS) for less in s.LEAN_STEPS_LESS]
 
 
 def _best_version(versions: Sequence[Shown], rater: Rater, is_sound: Callable[[str], bool]) -> Shown:

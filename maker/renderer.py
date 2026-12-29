@@ -86,10 +86,10 @@ class Renderer:
 
     def _patiently(self, source: str, options: RenderOptions) -> bytes:
         waits, gateway_waits = iter(s.RENDER_WAITS), iter(s.RENDER_GATEWAY_WAITS)
-        timeouts, throttled, busy = 0, 0, 2
+        timeouts, throttled, busy, tries = 0, 0, 2, 0
         while True:
             try:
-                return self._service.render(source, options)
+                return self._undamaged(source, options)
             except RenderRejected as refused:
                 if "TIMEOUT_EXCEEDED" not in refused.detail_json:
                     raise
@@ -111,7 +111,8 @@ class Renderer:
                 time.sleep(wait)
             elif status == 429 or (status == 503 and unavailable):
                 throttled += status == 429
-                if throttled > s.RENDER_THROTTLE_RETRIES:
+                tries += 1
+                if throttled > s.RENDER_THROTTLE_RETRIES or tries == s.RENDER_BUSY_MOST:
                     raise error
                 time.sleep(busy)
                 busy = min(busy * 2, 10)
@@ -123,6 +124,14 @@ class Renderer:
             else:
                 raise error
 
+    def _undamaged(self, source: str, options: RenderOptions) -> bytes:
+        for _ in range(s.RENDER_DAMAGED_TRIES):
+            picture = self._service.render(source, options)
+            if not s.CHECK_PICTURES or _is_whole(picture):
+                return picture
+            time.sleep(2)
+        raise ExchangePending("The renderer sends only damaged pictures")
+
     def _give_up(self, error: Exception) -> Exception:
         """Blames the module the first few times, and the service after that."""
         if self._give_ups >= s.RENDER_GIVE_UPS:
@@ -130,6 +139,15 @@ class Renderer:
         self._give_ups += 1
         advice = "Make it lighter: fewer meshes, fewer vertices, lower segment counts."
         return rejection(f"RENDER_TIMEOUT: the renderer could not finish this module in time. {advice}")
+
+
+def _is_whole(picture: bytes) -> bool:
+    try:
+        with Image.open(io.BytesIO(picture)) as opened:
+            opened.load()
+        return True
+    except (OSError, SyntaxError, ValueError):
+        return False
 
 
 def _status(error: Any) -> int | None:

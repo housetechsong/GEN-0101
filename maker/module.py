@@ -16,10 +16,21 @@ def _script(name: str) -> str:
     return (HERE / name).read_text(encoding="utf-8").removesuffix("\n")
 
 
+def _wrapper(name: str) -> str:
+    """The wrapper with the lean of low objects and, if wanted, the repair of broken points."""
+    code = "\n" + _script(name).replace("/*TILT*/\n", TILT) + "\n"
+    if s.HEAL_POINTS:
+        code = code.replace(_WRAPPER_ENTRY, _script("heal.js") + "\n\n" + _WRAPPER_ENTRY, 1)
+        code = code.replace(_ASSET, _ASSET + "  __heal404(THREE, root);\n", 1)
+    return code
+
+
+_WRAPPER_ENTRY = "export default function generate(THREE) {\n"
+_ASSET = "  root.add(__asset404(THREE));\n"
 LIBRARY = _script("library.js") + "\n\n"  # ready made parts, materials and letters, put before the module
 TILT = _script("tilt.js") + "\n"  # leans low objects toward the viewer
-WRAPPER = "\n" + _script("wrapper.js").replace("/*TILT*/\n", TILT) + "\n"  # centres and scales the object
-WRAPPER_FINAL = "\n" + _script("wrapper_final.js").replace("/*TILT*/\n", TILT) + "\n"  # measures the object exactly
+WRAPPER = _wrapper("wrapper.js")  # centres and scales the object
+WRAPPER_FINAL = _wrapper("wrapper_final.js")  # measures the object exactly
 _WRAPPER_START = "\nfunction __drawCalls404(root) {\n"
 
 EXPORT = re.compile(r"export\s+default\s+function\s*(?:[A-Za-z_$][\w$]*\s*)?\(")

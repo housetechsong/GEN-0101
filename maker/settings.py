@@ -6,6 +6,15 @@ from dataclasses import replace
 
 from renderer_client import RenderOptions
 
+# Our improvements. With all of them off the miner works exactly like forge3d.
+CALL_DROP_WAITS: tuple[int, ...] = (5, 10, 20, 40)  # seconds before a request is sent again after a lost connection, () = off
+KEEP_FINISHED = True  # an error that would come again in every try, after the module is finished, does not cost the module
+CHECK_PICTURES = True  # asks again for a render that arrives damaged
+RENDER_BUSY_MOST = 360  # stops waiting for a busy renderer after this many tries, about an hour, 0 = waits forever
+SKIP_BAD_TEXTS = True  # leaves out entries of the visible words that have the wrong form
+HEAL_POINTS = True  # takes broken points (NaN) out of a module; one of them stops the centring and scaling
+LEAN_WIDER = True  # the last choice of the lean also tries large steps and less lean
+
 # Models
 SOL = "gpt-6.2-sol"
 SOL_OLD = "gpt-6.1-sol"  # takes over when SOL or CAREFUL is out of order
@@ -120,6 +129,9 @@ PASS_LEAST = 0.1  # a last pass must be better by this much
 PASS_TRIES = 4  # versions of one reply: whole, or without one of its edits
 LEAN_STEPS, STEEPEST_LEAN = (4, 8, 12), 38
 LEAN_PRICE = 0.09 / 65  # a lean of d degrees more must be better by this times d squared
+LEAN_STEPS_WIDER, LEAN_STEPS_LESS = (4, 8, 12, 16, 22, 30), (8, 15, 22)
+LEAN_PRICE_MOST = 0.1  # with LEAN_WIDER, more lean never has to be better by more than this
+LEAN_PRICE_LESS = 0.15  # and less lean always by this
 
 PARTS_FIRST_STEPS = (2, 3, 4)  # these check the parts first when the photo's object is hard to tell from its background
 
@@ -151,6 +163,7 @@ RENDER_GATEWAY_CODES = (500, 502, 504)
 RENDER_TIMEOUT_RETRIES = 2
 RENDER_THROTTLE_RETRIES = 60
 RENDER_GIVE_UPS = 4
+RENDER_DAMAGED_TRIES = 4
 CALL_TIMEOUT_TRIES = 6
 CALL_OVERLOAD_WAITS = (5, 10, 15, 20)
 CALL_OVERLOAD_WAITS_SPARED = (5,)  # when another model can take over
