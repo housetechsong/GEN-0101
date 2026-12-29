@@ -14,6 +14,7 @@ RENDER_BUSY_MOST = 360  # stops waiting for a busy renderer after this many trie
 SKIP_BAD_TEXTS = True  # leaves out entries of the visible words that have the wrong form
 HEAL_POINTS = True  # takes broken points (NaN) out of a module; one of them stops the centring and scaling
 LEAN_WIDER = True  # the last choice of the lean also tries large steps and less lean
+SECOND_STRONG = True  # photos that are not ABOVE_SIZE also get two strong edits, paid by one line and some last passes
 
 # Models
 SOL = "gpt-6.2-sol"

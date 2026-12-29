@@ -76,6 +76,7 @@ def _fitting_edit(job: Job, version: Version, step: Step, at: int) -> Call | Non
     passes = _passes(job, version)
     call = None
     for output, close in job.plan.attempts:
+        close = close and step.close
         ahead = _next_edits(job, version, at, output)
         call = _edit_within(job, version, step, at, (*passes, *ahead), followed=bool(ahead), close=close)
         if not (ahead or close) or (call and step.worker and call.effort == step.worker[1]):

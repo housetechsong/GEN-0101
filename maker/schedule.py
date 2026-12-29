@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
+from . import settings as s
 from .prompts import text
 from .settings import (
     ABOVE_SIZE,
@@ -125,9 +126,21 @@ OTHER = Plan(
     kept_passes=0,
 )
 
+# Our plan for the photos of OTHER: the one of ABOVE, but the first strong edit also sees the photo enlarged.
+OTHER_TWICE = replace(
+    ABOVE,
+    strong=(replace(ABOVE.strong[0], close=True), *ABOVE.strong[1:]),
+    attempts=(
+        (STRONG_NEED, True), (STRONG_NEED, False), (STRONG_NEED_LATER, True), (STRONG_NEED_LATER, False),
+        (0, True), (0, False),
+    ),
+)  # fmt: skip
+
 
 def plan_for(photo_size: tuple[int, int]) -> Plan:
-    return ABOVE if photo_size == ABOVE_SIZE else OTHER
+    if photo_size == ABOVE_SIZE:
+        return ABOVE
+    return OTHER_TWICE if s.SECOND_STRONG else OTHER
 
 
 # ---- the standby schedule: one version, improved step by step ----
