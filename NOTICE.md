@@ -1,10 +1,3 @@
-# Where this code comes from
-
-This miner is a rewrite of the public round 14 submission forge3d (`forge3d-r14a-1`, hotkey
-5F4X4hZKEDegcnDUCb9vKUQ7K36FWXsUPqThppP6YbkAfUck). Its method, its schedule, its prompts and its JavaScript are kept, only
-the Python code around them is written anew. `maker/rater/network.py` and the weights in `maker/rater/weights` are copied
-from it.
-
 # Third-party notices
 
 The pipeline of forge3d is derived from bottleneck-earbud/wheatear-tarn-knowe
