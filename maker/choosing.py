@@ -6,6 +6,7 @@ import re
 from collections.abc import Callable, Sequence
 from functools import cmp_to_key, partial
 
+from . import leaning
 from . import settings as s
 from .rater import Kind, Rater, Views
 
@@ -24,7 +25,8 @@ def best(
 ) -> str:
     """The source to deliver. The first version is the finished one, which stays unless another is clearly better."""
     source, views = _best_version(versions, rater, is_sound)
-    now = _lean_of(source)
+    fixed = _with_fixed_lean(source, views, show, may_go_on) if s.LEAN_RULES and _lean_of(source) is None else source
+    now = _lean_of(fixed)
     if now is None:
         return source
     chosen, chosen_views, paid = source, views, 0.0
@@ -34,13 +36,36 @@ def best(
             continue
         if not may_go_on():
             break
-        leaned = _with_lean(source, lean)
+        leaned = _with_lean(fixed, lean)
         seen = show(leaned)
         if seen is None:
             continue
         if rater.above("glance", seen, views, price) and rater.above("rate", seen, chosen_views, price - paid):
             chosen, chosen_views, paid = leaned, seen, price
     return chosen
+
+
+def turned(source: str, rater: Rater, show: Callable[[str], Views | None], may_go_on: Callable[[], bool]) -> str:
+    now = show(source) if _with_side(source, 0) is not None and may_go_on() else None
+    if now is None:
+        return source
+    best, best_views, further = source, now, None
+
+    def attempt(degrees: int) -> bool:
+        nonlocal best, best_views
+        other = _with_side(source, degrees)
+        views = show(other) if other is not None and may_go_on() else None
+        if other is None or views is None or not rater.above("rate", views, best_views, 0):
+            return False
+        best, best_views = other, views
+        return True
+
+    for near, far in s.SIDE_TURNS:
+        if attempt(near):
+            further = far
+    if further is not None:
+        attempt(further)
+    return best if best != source and rater.above("rate", best_views, now, s.SIDE_GAIN) else source
 
 
 def _lean_steps() -> list[tuple[int, float]]:
@@ -94,9 +119,30 @@ def _lean_of(source: str) -> float | None:
     return float(leans[0]) if leans else 0.0
 
 
+def _with_fixed_lean(
+    source: str, views: Views, show: Callable[[str], Views | None], may_go_on: Callable[[], bool]
+) -> str:
+    """The source with the lean that the wrapper's own rules give it as a number, unchanged when none looks the same."""
+    for lean in (0, *leaning.LEANS):
+        fixed = leaning.at(source, lean)
+        if fixed is None or not may_go_on():
+            break
+        if show(fixed) == views:
+            return fixed
+    return source
+
+
 def _with_lean(source: str, lean: int) -> str:
     entry = _entry(source)
     wrapper = _LEAN.sub("", source[entry:])
     if lean:
         wrapper = wrapper.replace(_BAKE, f"  root.rotation.x = {lean} * Math.PI / 180;\n{_BAKE}")
     return source[:entry] + wrapper
+
+
+def _with_side(source: str, degrees: int) -> str | None:
+    entry = _entry(source)
+    wrapper = source[entry:]
+    if entry < 0 or wrapper.count(_BAKE) != 1 or "root.rotation.y" in wrapper:
+        return None
+    return source[:entry] + wrapper.replace(_BAKE, f"  root.rotation.y = {degrees} * Math.PI / 180;\n{_BAKE}")

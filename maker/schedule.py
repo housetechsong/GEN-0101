@@ -39,6 +39,7 @@ class Step:
     angles: int = 2  # how many views a model compares afterwards
     close: bool = False  # show the photo's quarters enlarged
     only_first: bool = False  # a strong edit that is only tried while none has succeeded
+    spare: bool = False  # a strong edit for which the edits before it leave no credits
     least: float | None = None  # by how much the rater must find a strong edit better; None does not ask the rater
 
     def nudge(self, slanted: bool) -> str:
@@ -95,10 +96,12 @@ _QUICK = _passes(
     *(("xhigh", nudges) for nudges in ((), ("evaluator",), ("patterns", "shine"), ("ten_differences",)) * 2),
 )
 
+_SLIGHTLY_WORSE = -0.25  # still good enough: the rater is too strict with small losses
+
 ABOVE = Plan(
     lines=(_BARE,),
     strong=(
-        replace(_STRONG, fallback=None, least=-0.25),
+        replace(_STRONG, fallback=None, least=_SLIGHTLY_WORSE),
         replace(_STRONG, fallback=None, least=0.0, nudges=_FAULTS, angles=0),
         *(_AGAIN,) * 4,
         _BY_SOL,
@@ -138,9 +141,24 @@ OTHER_TWICE = replace(
 
 
 def plan_for(photo_size: tuple[int, int]) -> Plan:
-    if photo_size == ABOVE_SIZE:
-        return ABOVE
-    return OTHER_TWICE if s.SECOND_STRONG else OTHER
+    plan = ABOVE if photo_size == ABOVE_SIZE else OTHER_TWICE if s.SECOND_STRONG else OTHER
+    plan = _softer(plan) if s.SECOND_SOFTER else plan
+    return _thrice(plan) if s.THIRD_STRONG and not plan.strong[1].only_first else plan
+
+
+def _softer(plan: Plan) -> Plan:
+    """The plan with the lower limit for every strong edit that the rater checks."""
+    return replace(
+        plan,
+        strong=tuple(step if step.least is None else replace(step, least=_SLIGHTLY_WORSE) for step in plan.strong),
+    )
+
+
+def _thrice(plan: Plan) -> Plan:
+    """The plan with one small step less, and a third strong edit that uses what the first two leave over."""
+    line, (first, second, _, *others) = plan.lines[0], plan.strong
+    third = replace(second, fallback=(FINISHER, "medium"), nudges=_DETAILS, spare=True)
+    return replace(plan, lines=(replace(line, steps=line.steps[:1]),), strong=(first, second, third, *others))
 
 
 # ---- the standby schedule: one version, improved step by step ----

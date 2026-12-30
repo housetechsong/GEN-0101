@@ -29,11 +29,13 @@ def best_version(job: Job, source: str) -> str:
         parts = _taken_apart(job, other)
         return parts is not None and speed.is_fast(parts[0])
 
-    def may_go_on() -> bool:
-        return not job.renderer.short_of(s.ROOM_CHOICE) and job.rater.ratings_left(views) >= s.RATINGS_LAST
+    def may_go_on(extra: float = 0.0) -> bool:
+        return not job.renderer.short_of(s.ROOM_CHOICE) and job.rater.ratings_left(views, extra) >= s.RATINGS_LAST
 
     with AT_ONCE:
         best = choosing.best(versions, job.rater, lambda other: _show(job, other), is_sound, may_go_on)
+        if s.SIDE_TURN:
+            best = choosing.turned(best, job.rater, lambda other: _show(job, other), lambda: may_go_on(s.SIDE_WORK))
     return source if is_stretched(best) and not is_stretched(source) else best
 
 

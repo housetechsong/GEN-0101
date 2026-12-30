@@ -15,6 +15,10 @@ SKIP_BAD_TEXTS = True  # leaves out entries of the visible words that have the w
 HEAL_POINTS = True  # takes broken points (NaN) out of a module; one of them stops the centring and scaling
 LEAN_WIDER = True  # the last choice of the lean also tries large steps and less lean
 SECOND_STRONG = True  # photos that are not ABOVE_SIZE also get two strong edits, paid by one line and some last passes
+SECOND_SOFTER = True  # the second strong edit may also look slightly worse to the rater, like the first one
+SIDE_TURN = True
+LEAN_RULES = True  # the last choice of the lean also works when the wrapper still leans the object by its own rules
+THIRD_STRONG = False  # a third strong edit when the credits allow it, in place of the second small step
 
 # Models
 SOL = "gpt-6.2-sol"
@@ -133,6 +137,10 @@ LEAN_PRICE = 0.09 / 65  # a lean of d degrees more must be better by this times 
 LEAN_STEPS_WIDER, LEAN_STEPS_LESS = (4, 8, 12, 16, 22, 30), (8, 15, 22)
 LEAN_PRICE_MOST = 0.1  # with LEAN_WIDER, more lean never has to be better by more than this
 LEAN_PRICE_LESS = 0.15  # and less lean always by this
+
+SIDE_TURNS = ((-25, -45), (25, 45))
+SIDE_GAIN = 0.2
+SIDE_WORK = 3_000.0
 
 PARTS_FIRST_STEPS = (2, 3, 4)  # these check the parts first when the photo's object is hard to tell from its background
 

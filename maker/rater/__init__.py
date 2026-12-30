@@ -69,10 +69,10 @@ class Rater:
                 gap = self._exact_gap(kind, one, other)
             return gap > least
 
-    def ratings_left(self, views: Views) -> float:
+    def ratings_left(self, views: Views, extra: float = 0.0) -> float:
         """For how many versions like this one the work limit still has room."""
         with self._guarded():
-            return (s.RATER_WORK - self._spent) / self._price(views)
+            return (s.RATER_WORK + extra - self._spent) / self._price(views)
 
     @contextmanager
     def _guarded(self) -> Iterator[None]:

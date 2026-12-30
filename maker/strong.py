@@ -159,7 +159,7 @@ def _next_edits(job: Job, version: Version, at: int, output: int) -> tuple[float
     """Costs of the strong edits after this one that are tried in any case, each with this much output."""
     costs: list[float] = []
     for step in job.plan.strong[at + 1 :]:
-        if output and step.worker and not step.only_first:
+        if output and step.worker and not step.only_first and not step.spare:
             call = job.workshop.rewrite(0, step.worker, version, step.reply, extra=job.notes_for(step))
             grown = budget.cost(call.model, s.STRONG_GROWN, 0)
             costs += [call.estimate(output) + grown, *job.judge.costs(step.angles, s.OUTPUT_ASK_LATE)]
